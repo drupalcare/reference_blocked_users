@@ -1,5 +1,5 @@
 name: 'Reference Blocked Users'
 type: module
-description: 'Adds a permission to select blocked users, as well as active ones, in user reference fields.'
+description: 'Adds a permission to select blocked users, as well as active ones, in user reference fields. <a href="https://docs.flashwebcenter.com/reference-blocked-users">Documentation</a>, <a href="https://apex.flashwebcenter.com/projects/reference-blocked-users/demo">Live demo</a>'
 package: Permissions
 core_version_requirement: ^11.3 || ^12
