@@ -78,7 +78,7 @@ class ReferenceBlockedUsersSelectionTest extends EntityKernelTestBase {
   }
 
   /**
-   * Without the permission, blocked users fall back to core behaviour.
+   * Without the permission, blocked users fall back to core behavior.
    */
   public function testWithoutPermissionBlockedUsersAreHidden(): void {
     $active = $this->createUser([], 'active_alice');
