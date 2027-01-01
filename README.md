@@ -35,8 +35,12 @@ drupal.org only address the custom field's configuration form; because the
 "Authored by" field has no configuration form, this permission-based approach
 is the one solution that covers both cases.
 
-For users who have the permission, the autocomplete also matches on the **email
-address** as well as the username. Core only ever matches the username.
+For users who have the permission and may see email addresses (the core
+permission "View user email addresses"), the autocomplete also matches on the
+**email address**. Core only ever matches the username.
+
+User reference fields that existed before the module was installed work without
+being saved again.
 
 ## Requirements
 
@@ -59,6 +63,22 @@ Grant the **Reference blocked users** permission to any role that should be able
 to reference active and blocked users in user reference fields (including
 "Authored by"). Users who already have *Administer users* keep core's default
 behavior.
+
+## Upgrading
+
+After updating, run `drush updatedb` (Drush 13) or visit `/update.php`. Roles
+that should search by email address need the "View user email addresses"
+permission.
+
+## Uninstalling
+
+User reference fields that were saved while the module was installed go back to
+core's own user selection.
+
+If you deploy with configuration, export after the uninstall and import that
+export on the other sites. Fields in an import that still name the selection of
+this module offer nobody once it is gone; save such a field again in the Field
+UI.
 
 ## Maintainers
 

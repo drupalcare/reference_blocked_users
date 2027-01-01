@@ -1,3 +1,3 @@
 reference blocked users:
   title: 'Reference blocked users'
-  description: 'Permission to reference all users (active/blocked) in entity reference user field and in Authored by field'
+  description: 'Select active and blocked users in user reference fields and in the "Authored by" field. Users are found by username, and also by email address when the role has the "View user email addresses" permission.'

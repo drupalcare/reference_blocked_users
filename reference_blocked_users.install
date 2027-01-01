@@ -1,0 +1,51 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for Reference Blocked Users.
+ */
+
+declare(strict_types=1);
+
+use Drupal\Core\Field\FieldConfigInterface;
+use Drupal\Core\Utility\Error;
+
+/**
+ * Implements hook_uninstall().
+ *
+ * Core stores this module's selection plugin in every user reference field that
+ * is saved while the module is installed. Without the module that plugin is
+ * broken and the field offers nobody, so those fields go back to core's own.
+ */
+function reference_blocked_users_uninstall(bool $is_syncing): void {
+  // A configuration import writes its own version of each field afterwards.
+  if ($is_syncing) {
+    return;
+  }
+  $storage = \Drupal::entityTypeManager()->getStorage('field_config');
+  $config_factory = \Drupal::configFactory();
+  foreach ($config_factory->listAll('field.field.') as $name) {
+    // The stored values tell which fields to load: asking every field of the
+    // site for its handler fails on one whose own module is missing.
+    if ($config_factory->get($name)->getOriginal('settings.handler', FALSE) !== 'default:reference_blocked_users') {
+      continue;
+    }
+    try {
+      // Without overrides, so no translated or overridden value is stored.
+      $field = $storage->loadOverrideFree(substr($name, strlen('field.field.')));
+      if (!$field instanceof FieldConfigInterface) {
+        throw new \UnexpectedValueException('The field could not be loaded.');
+      }
+      // This module's plugin still exists at this point, and core's presave
+      // hook would choose it again. Core skips that choice while syncing.
+      // @see \Drupal\field\Hook\FieldHooks::fieldConfigCreate()
+      $field->setSyncing(TRUE);
+      $field->setSetting('handler', 'default:user');
+      $field->save();
+    }
+    catch (\Throwable $e) {
+      // One broken field must not stop the uninstall, or the other fields.
+      Error::logException(\Drupal::logger('reference_blocked_users'), $e, 'The field @field could not go back to the user selection of Drupal core. @message', ['@field' => $name]);
+    }
+  }
+}

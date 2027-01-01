@@ -3,6 +3,7 @@
 namespace Drupal\reference_blocked_users\Plugin\EntityReferenceSelection;
 
 use Drupal\Core\Entity\Attribute\EntityReferenceSelection;
+use Drupal\Core\Entity\Plugin\EntityReferenceSelection\DefaultSelection;
 use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\user\Plugin\EntityReferenceSelection\UserSelection;
@@ -97,8 +98,10 @@ final class ReferenceAllUsers extends UserSelection {
    *   The query object that can query the given entity type.
    */
   protected function buildEntityQueryForAllUsers(?string $match = NULL, string $match_operator = 'CONTAINS'): QueryInterface {
-    $query = $this->entityTypeManager->getStorage('user')->getQuery();
-    $query->accessCheck(TRUE);
+    // Start from core's general query, not from UserSelection's, which leaves
+    // blocked accounts out. It adds the field's sort setting and the
+    // "entity_reference" tag, which other modules use to hide accounts.
+    $query = DefaultSelection::buildEntityQuery();
     $configuration = $this->getConfiguration();
 
     // Filter out the Anonymous user if the selection handler is configured to
@@ -108,12 +111,17 @@ final class ReferenceAllUsers extends UserSelection {
     }
 
     // The user entity doesn't have a label column. Match the typed text against
-    // the username or the email address, so editors can find a user by either.
-    // Core's UserSelection only matches the username.
+    // the username and, for accounts that may view email addresses, the email
+    // address. Core's UserSelection only matches the username.
     if (isset($match)) {
       $group = $query->orConditionGroup()
-        ->condition('name', $match, $match_operator)
-        ->condition('mail', $match, $match_operator);
+        ->condition('name', $match, $match_operator);
+      // The same permission as for the "mail" field. Accounts with "administer
+      // users" never get here.
+      // @see \Drupal\user\UserAccessControlHandler::checkFieldAccess()
+      if ($this->currentUser->hasPermission('view user email addresses')) {
+        $group->condition('mail', $match, $match_operator);
+      }
       $query->condition($group);
     }
 
@@ -121,8 +129,6 @@ final class ReferenceAllUsers extends UserSelection {
     if (!empty($configuration['filter']['role'])) {
       $query->condition('roles', $configuration['filter']['role'], 'IN');
     }
-
-    $query->condition('status', 0, '>=');
 
     return $query;
   }

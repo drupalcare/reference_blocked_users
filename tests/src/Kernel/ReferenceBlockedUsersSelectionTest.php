@@ -96,7 +96,7 @@ class ReferenceBlockedUsersSelectionTest extends EntityKernelTestBase {
   }
 
   /**
-   * Autocomplete matches on the email address, not only the username.
+   * Autocomplete matches on the email address for editors who may view it.
    */
   public function testMatchesOnEmail(): void {
     // A blocked user whose username shares no substring with the email.
@@ -104,7 +104,10 @@ class ReferenceBlockedUsersSelectionTest extends EntityKernelTestBase {
     $user->block();
     $user->save();
 
-    $editor = $this->createUser(['reference blocked users']);
+    $editor = $this->createUser([
+      'reference blocked users',
+      'view user email addresses',
+    ]);
     $this->setCurrentUser($editor);
     $handler = $this->getHandler();
 
@@ -115,6 +118,47 @@ class ReferenceBlockedUsersSelectionTest extends EntityKernelTestBase {
     // Matching by username continues to work.
     $ids = $this->referenceableIds($handler, 'zoe');
     $this->assertContains((int) $user->id(), $ids, 'User is still found by username.');
+  }
+
+  /**
+   * Typed text is compared only with values that the editor may view.
+   */
+  public function testMatchFollowsFieldAccess(): void {
+    $user = $this->createUser([], 'zoe', FALSE, ['mail' => 'findme@example.com']);
+
+    // Control: this editor may view the value, so it is searched.
+    $this->setCurrentUser($this->createUser([
+      'reference blocked users',
+      'view user email addresses',
+    ]));
+    $this->assertSame([(int) $user->id()], $this->referenceableIds($this->getHandler(), 'findme@'));
+
+    // Control: every editor finds the account by its name.
+    $this->setCurrentUser($this->createUser(['reference blocked users']));
+    $this->assertFalse($user->get('mail')->access('view'));
+    $this->assertSame([(int) $user->id()], $this->referenceableIds($this->getHandler(), 'zoe'));
+
+    $this->assertSame([], $this->referenceableIds($this->getHandler(), 'findme@'), 'A value the editor may not view is not searched.');
+  }
+
+  /**
+   * The field's sort setting and other modules' limits apply as in core.
+   */
+  public function testQueryKeepsSortAndTags(): void {
+    $anna = $this->createUser([], 'match_anna');
+    $zoe = $this->createUser([], 'match_zoe');
+    $this->setCurrentUser($this->createUser(['reference blocked users']));
+
+    $handler = $this->container->get('plugin.manager.entity_reference_selection')->getInstance([
+      'target_type' => 'user',
+      'handler' => 'default:reference_blocked_users',
+      'sort' => ['field' => 'name', 'direction' => 'DESC'],
+    ]);
+    $this->assertSame([(int) $zoe->id(), (int) $anna->id()], $this->referenceableIds($handler, 'match_'));
+
+    $query = (new \ReflectionMethod($handler, 'buildEntityQuery'))->invoke($handler);
+    $this->assertTrue($query->hasTag('entity_reference'), 'hook_query_entity_reference_alter() can limit the accounts.');
+    $this->assertSame($handler, $query->getMetaData('entity_reference_selection_handler'));
   }
 
 }
